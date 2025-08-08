@@ -1,0 +1,154 @@
+
+# 🧪 QA Automation Plan – Selenium + Cucumber for Pheno Hunter
+
+**Prepared by:** Project Manager (on behalf of the Wizard ✨)  
+**Date:** August 7, 2025  
+**Scope:** End-to-end automated front-end testing framework
+
+---
+
+## 1) Scope & Outcomes
+
+**MVP (2 weeks):** High-value smoke + core happy paths
+- Auth (login/signup), Dashboard access
+- Plant create (seed), UID visible, copy-to-clipboard toast
+- Clone from parent (cXX increments), Harvest flow (basic)
+- Strain Registry reuse (existing strain → code auto-applied)
+
+**Phase 2 (2–3 weeks):** Wider regression + new features
+- Plant list sorting/filtering; editing diary; photo add
+- Competition: submit, vote (1x per entry), winner banner
+- Mobile viewport checks; accessibility spot checks
+
+**Exit criteria for MVP:** 100% pass rate on @smoke pack across Chrome + headless CI; <5% flake over 5 runs.
+
+---
+
+## 2) Test Architecture & Conventions
+
+**Stack**
+- Language: Java (or TypeScript if team prefers)
+- Runner: Cucumber + JUnit/TestNG
+- WebDriver: Selenium 4 (Chrome & Firefox; later Safari/WebKit)
+- POM: Page Object Model + Component Objects
+- Assertions: AssertJ / TestNG soft asserts
+- Reporting: Allure (HTML), Cucumber JSON
+- Parallel: TestNG/Cucumber parallel plugin (by feature)
+
+**Project layout (Java example)**
+```
+/src
+  /test/java
+    /features
+    /steps
+    /pages
+    /support
+  /test/resources
+    cucumber.properties
+```
+
+**Tagging & Suites**
+- @smoke: minimal health (runs on every PR)
+- @core: core user journeys (nightly on staging)
+- @regression: full pack (pre-release)
+- Feature-specific tags: @uid, @registry, @competition
+
+**Environments**
+- Configurable: BASE_URL, user creds, feature flags
+- Browsers: Chrome latest (headed & headless), Firefox headless
+- Mobile emulation (Phase 2)
+
+---
+
+## 3) Test Data & Stability
+- Seed data via API/DB seeding in staging if available
+- Dedicated automation users per environment
+- Unique plant names per scenario
+- Explicit waits for UI elements
+
+---
+
+## 4) Sample Gherkin
+
+### UID display & copy
+```gherkin
+@smoke @uid
+Feature: UID is generated and visible
+
+  Scenario: Create seed and see UID with copy confirmation
+    Given I am logged in as "auto_user1"
+    And I start a new plant with strain "Sleeping with Margy" using code "SWM"
+    When I create a seed plant named "Auto Seed" with today's date
+    Then I should see a UID in plant details matching "SWM_\d{6}_\d{2}"
+    When I copy the UID from plant details
+    Then I should see a toast saying "UID copied"
+```
+
+### Clone cXX increments
+```gherkin
+@core @uid
+Scenario: Clone increments cXX per parent
+  Given I open plant details for "SWM_\d{6}_01"
+  When I create a clone from this plant
+  Then the new plant UID should match "SWM_\d{6}_01_c\d{2}"
+```
+
+### Strain Registry reuse
+```gherkin
+@core @registry
+Scenario: Existing strain auto-applies original code
+  Given a strain "Sleeping with Margy" already exists with code "SWM"
+  When I start a new plant for strain "Sleeping with Margy"
+  Then the strain code is prefilled as "SWM" and cannot be overridden
+```
+
+### Competition submit & vote
+```gherkin
+@competition
+Scenario: Submit to seasonal competition and vote
+  Given a season is in the Submission phase
+  And I have a plant "Auto Seed"
+  When I submit "Auto Seed" to the competition
+  And the season transitions to Voting phase
+  Then I should see my entry in the gallery
+  When another user votes up on my entry
+  Then the system records one vote for that entry
+```
+
+---
+
+## 5) CI/CD Integration & Reporting
+- GitHub Actions workflow:
+  - PR: lint + `@smoke` tests (Chrome headless)
+  - Nightly: `@core` pack (Chrome+Firefox)
+  - Pre-release: `@regression` full matrix
+- Artifacts: Allure report, Cucumber JSON, screenshots on failure
+- Quality gates: PR merge requires green `@smoke`; release requires ≥ 98% pass
+
+---
+
+## 6) Roles & Cadence
+- QA Lead: Framework owner, flake triage
+- SDETs: Build steps/pages, add scenarios each sprint
+- Developers: Add unit/integration tests; fix UI test blockers
+- PM: Prioritize test backlog, enforce quality gates
+- Cadence: Weekly triage; dashboard for trends
+
+---
+
+## 7) Initial Backlog (2-week MVP)
+1. Framework scaffold, CI job for @smoke
+2. Pages: Login, Dashboard, PlantForm, PlantDetail, PlantList, CommonComponents
+3. @smoke: login, create seed, see UID, copy toast
+4. @core: clone cXX, harvest basic, registry reuse
+5. Cross-browser: add Firefox headless; nightly job
+6. Reporting: Allure + attachments
+7. Stability: explicit waits; env config; unique data
+
+---
+
+## 8) Risks & Mitigations
+- Flaky UI waits → use explicit waits in BasePage
+- Env data drift → dedicated automation users + cleanup job
+- Auth blockers → stable test accounts, bypass CAPTCHA in test env
+- UI changes → selectors use data-test IDs
